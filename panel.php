@@ -783,12 +783,23 @@ try {
                     $activeTab = 'items';
                     $itemId = (int)($_POST['item_id'] ?? 0);
                     $name = trim((string)($_POST['name'] ?? ''));
-                    $type = trim((string)($_POST['type'] ?? 'misc'));
+                    $typeSelect = trim((string)($_POST['type_select'] ?? 'misc'));
+                    $typeCustom = trim((string)($_POST['type_custom'] ?? ''));
+                    $type = ($typeSelect === '__CUSTOM__') ? $typeCustom : ($typeSelect !== '' ? $typeSelect : $typeCustom);
                     $description = trim((string)($_POST['description'] ?? ''));
-                    $value = (int)($_POST['value'] ?? 0);
+
+                    $isPotionType = in_array(mb_strtolower(trim($type)), ['potion', 'зелье'], true);
+                    $rawValue = (isset($_POST['value']) && (string)$_POST['value'] !== '')
+                        ? (int)$_POST['value']
+                        : (int)($_POST['potion_hp'] ?? 0);
+                    $value = $rawValue;
 
                     if ($name === '' || mb_strlen($name) > 120) {
                         $errors[] = 'Название предмета обязательно (до 120 символов).';
+                    } elseif ($type === '' || mb_strlen($type) > 40) {
+                        $errors[] = 'Выберите или укажите тип предмета (до 40 символов).';
+                    } elseif ($isPotionType && $value <= 0) {
+                        $errors[] = 'Для зелья укажите положительное количество HP (больше 0).';
                     } else {
                         if ($itemId > 0) {
                             $updI = $pdo->prepare(
@@ -796,7 +807,7 @@ try {
                             );
                             $updI->execute([
                                 ':name'        => $name,
-                                ':type'        => mb_substr($type !== '' ? $type : 'misc', 0, 40),
+                                ':type'        => mb_substr($type, 0, 40),
                                 ':description' => $description !== '' ? $description : null,
                                 ':value'       => $value,
                                 ':id'          => $itemId,
@@ -809,7 +820,7 @@ try {
                             );
                             $insI->execute([
                                 ':name'        => $name,
-                                ':type'        => mb_substr($type !== '' ? $type : 'misc', 0, 40),
+                                ':type'        => mb_substr($type, 0, 40),
                                 ':description' => $description !== '' ? $description : null,
                                 ':value'       => $value,
                             ]);
@@ -1021,27 +1032,52 @@ try {
         }
     }
 
-    $npcChoices = [];
+    $npcsByScenario = [];
     try {
-        $npcRows = $pdo->query(
-            "SELECT DISTINCT TRIM(speaker) AS speaker
+        $hasScenarioNpcsTbl = (bool)$pdo->query("SHOW TABLES LIKE 'scenario_npcs'")->fetch();
+        if ($hasScenarioNpcsTbl) {
+            $npcRows = $pdo->query(
+                "SELECT scenario_id, TRIM(name) AS npc_name
+                 FROM scenario_npcs
+                 WHERE name IS NOT NULL AND TRIM(name) <> ''
+                 ORDER BY name ASC"
+            )->fetchAll();
+            foreach ($npcRows as $nRow) {
+                $sid = (int)($nRow['scenario_id'] ?? 0);
+                $nName = (string)($nRow['npc_name'] ?? '');
+                if ($sid > 0 && $nName !== '') {
+                    $npcsByScenario[$sid][mb_strtolower($nName)] = $nName;
+                }
+            }
+        }
+
+        $dlgNpcRows = $pdo->query(
+            "SELECT scenario_id, TRIM(speaker) AS speaker
              FROM dialogues
              WHERE speaker IS NOT NULL AND TRIM(speaker) <> '' AND UPPER(TRIM(speaker)) <> 'ПОВЕСТВОВАТЕЛЬ'
              ORDER BY speaker ASC"
         )->fetchAll();
-        foreach ($npcRows as $nRow) {
-            $spkName = (string)($nRow['speaker'] ?? '');
-            if ($spkName !== '') {
-                $npcChoices[] = $spkName;
+        foreach ($dlgNpcRows as $dRow) {
+            $sid = (int)($dRow['scenario_id'] ?? 0);
+            $spkName = (string)($dRow['speaker'] ?? '');
+            if ($sid > 0 && $spkName !== '') {
+                $npcsByScenario[$sid][mb_strtolower($spkName)] = $spkName;
             }
         }
+
+        foreach ($npcsByScenario as $sid => $map) {
+            $vals = array_values($map);
+            natcasesort($vals);
+            $npcsByScenario[$sid] = array_values($vals);
+        }
     } catch (Throwable $qErr) {
-        error_log('Panel npcChoices query error: ' . $qErr->getMessage());
+        error_log('Panel npcsByScenario query error: ' . $qErr->getMessage());
     }
 
     $usersList = [];
     $assetsList = [];
     $itemsList = [];
+    $itemTypesList = [];
     $editingItem = null;
     $balanceList = [];
     $questsList = [];
@@ -1101,6 +1137,28 @@ try {
         } catch (Throwable $qErr) {
             $errors[] = 'Ошибка таблицы items: ' . $qErr->getMessage();
         }
+
+        $typeMap = [];
+        foreach (['potion', 'key', 'weapon', 'armor', 'misc'] as $baseType) {
+            $typeMap[mb_strtolower($baseType)] = $baseType;
+        }
+        try {
+            $dbTypesRows = $pdo->query(
+                "SELECT DISTINCT TRIM(type) AS item_type
+                 FROM items
+                 WHERE type IS NOT NULL AND TRIM(type) <> ''
+                 ORDER BY item_type ASC"
+            )->fetchAll();
+            foreach ($dbTypesRows as $tRow) {
+                $tVal = trim((string)($tRow['item_type'] ?? ''));
+                if ($tVal !== '') {
+                    $typeMap[mb_strtolower($tVal)] = $tVal;
+                }
+            }
+        } catch (Throwable $qErr) {
+            error_log('Panel item types query error: ' . $qErr->getMessage());
+        }
+        $itemTypesList = array_values($typeMap);
 
         if ($editItemId > 0) {
             foreach ($itemsList as $itRow) {
@@ -1175,7 +1233,8 @@ try {
     $scenarioNpcsList = $scenarioNpcsList ?? [];
     $scenarioDialoguesList = $scenarioDialoguesList ?? [];
     $choicesByDialogueId = $choicesByDialogueId ?? [];
-    $npcChoices = $npcChoices ?? [];
+    $npcsByScenario = $npcsByScenario ?? [];
+    $itemTypesList = $itemTypesList ?? ['potion', 'key', 'weapon', 'armor', 'misc'];
     $editingScenario = null;
     $editingDialogue = null;
     $editingDialogueChoices = [];
@@ -1804,10 +1863,14 @@ require_once __DIR__ . '/includes/header.php';
 
                         <div class="mb-3">
                             <label for="locSc" class="form-label auth-label">Сценарий</label>
-                            <select id="locSc" name="scenario_id" class="form-control rpg-input" required>
-                                <?php foreach ($scenariosList as $scRow): ?>
-                                    <option value="<?= (int)$scRow['id'] ?>">#<?= (int)$scRow['id'] ?> — <?= e($scRow['title']) ?></option>
-                                <?php endforeach; ?>
+                            <select id="locSc" name="scenario_id" class="form-control rpg-input" <?= empty($scenariosList) ? 'disabled' : 'required' ?>>
+                                <?php if (empty($scenariosList)): ?>
+                                    <option value="" selected disabled>Нет сценариев</option>
+                                <?php else: ?>
+                                    <?php foreach ($scenariosList as $scRow): ?>
+                                        <option value="<?= (int)$scRow['id'] ?>">#<?= (int)$scRow['id'] ?> — <?= e($scRow['title']) ?></option>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </select>
                         </div>
 
@@ -1821,7 +1884,7 @@ require_once __DIR__ . '/includes/header.php';
                             <textarea id="locDesc" name="description" rows="2" class="form-control rpg-input"></textarea>
                         </div>
 
-                        <button type="submit" class="btn-gold-cta w-100">
+                        <button type="submit" class="btn-gold-cta w-100" <?= empty($scenariosList) ? 'disabled' : '' ?>>
                             <span>ДОБАВИТЬ ЛОКАЦИЮ</span>
                             <span class="arrow">&gt;</span>
                         </button>
@@ -1838,13 +1901,17 @@ require_once __DIR__ . '/includes/header.php';
 
                         <div class="mb-3">
                             <label for="mapLocId" class="form-label auth-label">Локация</label>
-                            <select id="mapLocId" name="location_id" class="form-control rpg-input" required>
-                                <?php foreach ($locationsList as $locRow): ?>
-                                    <option value="<?= (int)$locRow['id'] ?>">
-                                        #<?= (int)$locRow['id'] ?> — <?= e($locRow['title']) ?>
-                                        <?= !empty($locRow['map_image']) ? ' [карта задана]' : '' ?>
-                                    </option>
-                                <?php endforeach; ?>
+                            <select id="mapLocId" name="location_id" class="form-control rpg-input" <?= empty($locationsList) ? 'disabled' : 'required' ?>>
+                                <?php if (empty($locationsList)): ?>
+                                    <option value="" selected disabled>Нет локаций</option>
+                                <?php else: ?>
+                                    <?php foreach ($locationsList as $locRow): ?>
+                                        <option value="<?= (int)$locRow['id'] ?>">
+                                            #<?= (int)$locRow['id'] ?> — <?= e($locRow['title']) ?>
+                                            <?= !empty($locRow['map_image']) ? ' [карта задана]' : '' ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </select>
                         </div>
 
@@ -1860,7 +1927,7 @@ require_once __DIR__ . '/includes/header.php';
                                    placeholder="uploads/maps/altar.png" maxlength="255">
                         </div>
 
-                        <button type="submit" class="btn-gold-cta w-100">
+                        <button type="submit" class="btn-gold-cta w-100" <?= empty($locationsList) ? 'disabled' : '' ?>>
                             <span>СОХРАНИТЬ КАРТУ ЛОКАЦИИ</span>
                             <span class="arrow">&gt;</span>
                         </button>
@@ -1881,10 +1948,14 @@ require_once __DIR__ . '/includes/header.php';
 
                         <div class="mb-3">
                             <label for="pinLocId" class="form-label auth-label">Локация</label>
-                            <select id="pinLocId" name="location_id" class="form-control rpg-input" required>
-                                <?php foreach ($locationsList as $locRow): ?>
-                                    <option value="<?= (int)$locRow['id'] ?>">#<?= (int)$locRow['id'] ?> — <?= e($locRow['title']) ?></option>
-                                <?php endforeach; ?>
+                            <select id="pinLocId" name="location_id" class="form-control rpg-input" <?= empty($locationsList) ? 'disabled' : 'required' ?>>
+                                <?php if (empty($locationsList)): ?>
+                                    <option value="" selected disabled>Нет локаций</option>
+                                <?php else: ?>
+                                    <?php foreach ($locationsList as $locRow): ?>
+                                        <option value="<?= (int)$locRow['id'] ?>">#<?= (int)$locRow['id'] ?> — <?= e($locRow['title']) ?></option>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </select>
                         </div>
 
@@ -1902,7 +1973,7 @@ require_once __DIR__ . '/includes/header.php';
                                     <div class="pin-picker-draft" id="pinDraftDot"></div>
                                 </div>
                                 <div class="pin-picker-empty d-none" id="pinPickerEmpty">
-                                    У выбранной локации пока не задана картинка карты.
+                                    <?= empty($locationsList) ? 'Нет локаций.' : 'У выбранной локации пока не задана картинка карты.' ?>
                                 </div>
                             </div>
                         </div>
@@ -1919,7 +1990,7 @@ require_once __DIR__ . '/includes/header.php';
                                    placeholder="Подсказка или описание для игрока при наведении" required maxlength="255">
                         </div>
 
-                        <button type="submit" class="btn-gold-cta w-100">
+                        <button type="submit" class="btn-gold-cta w-100" <?= empty($locationsList) ? 'disabled' : '' ?>>
                             <span>ДОБАВИТЬ ТОЧКУ</span>
                             <span class="arrow">&gt;</span>
                         </button>
@@ -2094,14 +2165,21 @@ require_once __DIR__ . '/includes/header.php';
                             <input type="text" id="aTitle" name="title" class="form-control rpg-input" required maxlength="120">
                         </div>
 
+                        <div class="mb-3">
+                            <label for="aNpcScenario" class="form-label auth-label">1. Выберите сюжет</label>
+                            <select id="aNpcScenario" name="npc_scenario_id" class="form-control rpg-input">
+                                <option value="">— Выберите сюжет —</option>
+                                <?php foreach ($scenariosList as $scRow): ?>
+                                    <option value="<?= (int)$scRow['id'] ?>">#<?= (int)$scRow['id'] ?> — <?= e($scRow['title']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
                         <div class="row g-2 mb-3">
                             <div class="col-sm-6">
-                                <label for="aNpcSelect" class="form-label auth-label">Кому добавить (NPC)</label>
-                                <select id="aNpcSelect" name="npc_select" class="form-control rpg-input">
-                                    <option value="">— Выберите NPC —</option>
-                                    <?php foreach ($npcChoices as $npcName): ?>
-                                        <option value="<?= e($npcName) ?>"><?= e($npcName) ?></option>
-                                    <?php endforeach; ?>
+                                <label for="aNpcSelect" class="form-label auth-label">2. Кому добавить (NPC сюжета)</label>
+                                <select id="aNpcSelect" name="npc_select" class="form-control rpg-input" disabled>
+                                    <option value="">— Сначала выберите сюжет —</option>
                                 </select>
                             </div>
                             <div class="col-sm-6">
@@ -2111,20 +2189,9 @@ require_once __DIR__ . '/includes/header.php';
                             </div>
                         </div>
 
-                        <div class="row g-2 mb-3">
-                            <div class="col-sm-6">
-                                <label for="aNpcScenario" class="form-label auth-label">Сценарий NPC</label>
-                                <select id="aNpcScenario" name="npc_scenario_id" class="form-control rpg-input">
-                                    <option value="">Все сценарии</option>
-                                    <?php foreach ($scenariosList as $scRow): ?>
-                                        <option value="<?= (int)$scRow['id'] ?>">#<?= (int)$scRow['id'] ?> — <?= e($scRow['title']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <div class="col-sm-6">
-                                <label for="aType" class="form-label auth-label">Тип (asset_type)</label>
-                                <input type="text" id="aType" name="asset_type" class="form-control rpg-input" value="portrait" maxlength="40">
-                            </div>
+                        <div class="mb-3">
+                            <label for="aType" class="form-label auth-label">Тип (asset_type)</label>
+                            <input type="text" id="aType" name="asset_type" class="form-control rpg-input" value="portrait" maxlength="40">
                         </div>
 
                         <div class="mb-3">
@@ -2200,6 +2267,14 @@ require_once __DIR__ . '/includes/header.php';
         </div>
 
     <?php elseif ($activeTab === 'items' && $isAdmin): ?>
+        <?php
+        $curItemType = trim((string)($editingItem['type'] ?? 'misc'));
+        if ($curItemType === '') {
+            $curItemType = 'misc';
+        }
+        $isKnownItemType = in_array(mb_strtolower($curItemType), array_map('mb_strtolower', $itemTypesList), true);
+        $curItemValue = (int)($editingItem['value'] ?? 0);
+        ?>
         <div class="row g-4">
             <div class="col-lg-5">
                 <div class="parchment-box auth-card">
@@ -2208,7 +2283,7 @@ require_once __DIR__ . '/includes/header.php';
                         <?= $editingItem ? 'РЕДАКТИРОВАТЬ ПРЕДМЕТ #' . (int)$editingItem['id'] : 'НОВЫЙ ПРЕДМЕТ' ?>
                     </h2>
 
-                    <form method="POST" action="panel.php?tab=items" class="auth-form">
+                    <form method="POST" action="panel.php?tab=items" class="auth-form" id="itemForm">
                         <input type="hidden" name="csrf_token" value="<?= e($_SESSION['panel_csrf']) ?>">
                         <input type="hidden" name="action" value="save_item">
                         <input type="hidden" name="item_id" value="<?= $editingItem ? (int)$editingItem['id'] : 0 ?>">
@@ -2221,14 +2296,56 @@ require_once __DIR__ . '/includes/header.php';
 
                         <div class="row g-2 mb-3">
                             <div class="col-sm-6">
-                                <label for="iType" class="form-label auth-label">Тип (type)</label>
-                                <input type="text" id="iType" name="type" class="form-control rpg-input"
-                                       value="<?= e($editingItem['type'] ?? 'misc') ?>" maxlength="40">
+                                <label for="iTypeSelect" class="form-label auth-label">Тип предмета (type)</label>
+                                <select id="iTypeSelect" name="type_select" class="form-control rpg-input">
+                                    <?php foreach ($itemTypesList as $tOption): ?>
+                                        <?php $isTypeSel = ($isKnownItemType && mb_strtolower($curItemType) === mb_strtolower($tOption)); ?>
+                                        <option value="<?= e($tOption) ?>" <?= $isTypeSel ? 'selected' : '' ?>>
+                                            <?= e($tOption) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                    <option value="__CUSTOM__" <?= !$isKnownItemType ? 'selected' : '' ?>>
+                                        + Свой тип...
+                                    </option>
+                                </select>
                             </div>
                             <div class="col-sm-6">
-                                <label for="iVal" class="form-label auth-label">Значение (value)</label>
+                                <label for="iVal" class="form-label auth-label" id="iValueLabel">Значение (value)</label>
                                 <input type="number" id="iVal" name="value" class="form-control rpg-input"
-                                       value="<?= (int)($editingItem['value'] ?? 0) ?>">
+                                       value="<?= $curItemValue ?>">
+                            </div>
+                        </div>
+
+                        <div class="mb-3 <?= $isKnownItemType ? 'd-none' : '' ?>" id="iCustomTypeBox">
+                            <label for="iTypeCustom" class="form-label auth-label">Свой тип предмета</label>
+                            <input type="text" id="iTypeCustom" name="type_custom" class="form-control rpg-input"
+                                   value="<?= e(!$isKnownItemType ? $curItemType : '') ?>"
+                                   placeholder="Например: scroll или artifact" maxlength="40">
+                        </div>
+
+                        <div class="mb-3 p-3 rounded draft-npcs-box d-none" id="potionHealBox">
+                            <label for="potionHealPreset" class="form-label auth-label mb-2">
+                                Настройка зелья: сколько HP восстановит
+                            </label>
+                            <div class="row g-2 align-items-center">
+                                <div class="col-sm-6">
+                                    <select id="potionHealPreset" class="form-control rpg-input py-1">
+                                        <option value="15">+15 HP (Слабое зелье)</option>
+                                        <option value="25">+25 HP (Обычное зелье)</option>
+                                        <option value="50">+50 HP (Сильное зелье)</option>
+                                        <option value="100">+100 HP (Эликсир)</option>
+                                        <option value="custom">Своё значение HP...</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" id="potionHpInput" name="potion_hp"
+                                               class="form-control rpg-input py-1"
+                                               min="1" max="9999"
+                                               value="<?= $curItemValue > 0 ? $curItemValue : 25 ?>">
+                                        <span class="input-group-text">HP</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -2269,6 +2386,7 @@ require_once __DIR__ . '/includes/header.php';
                                 </thead>
                                 <tbody>
                                     <?php foreach ($itemsList as $it): ?>
+                                        <?php $isPotRow = in_array(mb_strtolower(trim((string)$it['type'])), ['potion', 'зелье'], true); ?>
                                         <tr>
                                             <td>#<?= (int)$it['id'] ?></td>
                                             <td>
@@ -2276,7 +2394,12 @@ require_once __DIR__ . '/includes/header.php';
                                                 <div class="small opacity-75"><?= e($it['description'] ?? '') ?></div>
                                             </td>
                                             <td><?= e($it['type']) ?></td>
-                                            <td><?= (int)$it['value'] ?></td>
+                                            <td>
+                                                <?= (int)$it['value'] ?>
+                                                <?php if ($isPotRow): ?>
+                                                    <span class="small opacity-75">(+<?= (int)$it['value'] ?> HP)</span>
+                                                <?php endif; ?>
+                                            </td>
                                             <td class="text-end text-nowrap">
                                                 <a href="panel.php?tab=items&amp;edit_item=<?= (int)$it['id'] ?>"
                                                    class="nav-pill py-1 px-2 me-1">Править</a>
@@ -2574,6 +2697,141 @@ require_once __DIR__ . '/includes/header.php';
         </form>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // 1. Ассеты: сначала выбор сюжета -> затем NPC этого сюжета
+    const scenarioSelect = document.getElementById('aNpcScenario');
+    const npcSelect = document.getElementById('aNpcSelect');
+    if (scenarioSelect && npcSelect) {
+        const npcsByScenario = <?= json_encode($npcsByScenario, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+
+        function rebuildNpcOptions() {
+            const sid = String(scenarioSelect.value || '');
+            npcSelect.innerHTML = '';
+
+            if (!sid) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = '— Сначала выберите сюжет —';
+                npcSelect.appendChild(opt);
+                npcSelect.disabled = true;
+                return;
+            }
+
+            const list = Array.isArray(npcsByScenario[sid]) ? npcsByScenario[sid] : [];
+            if (!list.length) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = 'В этом сюжете нет NPC';
+                npcSelect.appendChild(opt);
+                npcSelect.disabled = true;
+                return;
+            }
+
+            const defOpt = document.createElement('option');
+            defOpt.value = '';
+            defOpt.textContent = '— Выберите NPC —';
+            npcSelect.appendChild(defOpt);
+
+            list.forEach((name) => {
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.textContent = name;
+                npcSelect.appendChild(opt);
+            });
+
+            npcSelect.disabled = false;
+        }
+
+        scenarioSelect.addEventListener('change', rebuildNpcOptions);
+        rebuildNpcOptions();
+    }
+
+    // 2. Предметы: свой тип + настройка HP для зелий
+    const typeSelect = document.getElementById('iTypeSelect');
+    const customTypeBox = document.getElementById('iCustomTypeBox');
+    const customTypeInput = document.getElementById('iTypeCustom');
+    const potionBox = document.getElementById('potionHealBox');
+    const potionPreset = document.getElementById('potionHealPreset');
+    const potionHpInput = document.getElementById('potionHpInput');
+    const valueInput = document.getElementById('iVal');
+    const valueLabel = document.getElementById('iValueLabel');
+
+    if (typeSelect && valueInput && valueLabel) {
+        function getActiveItemType() {
+            if (typeSelect.value === '__CUSTOM__') {
+                return String(customTypeInput ? customTypeInput.value : '').trim().toLowerCase();
+            }
+            return String(typeSelect.value || '').trim().toLowerCase();
+        }
+
+        function syncPresetToHp() {
+            if (!potionPreset || !potionHpInput) return;
+            const hpVal = String(Number(potionHpInput.value || 0));
+            const hasPreset = Array.from(potionPreset.options).some((o) => o.value === hpVal);
+            potionPreset.value = hasPreset ? hpVal : 'custom';
+        }
+
+        function syncItemFields() {
+            const isCustom = (typeSelect.value === '__CUSTOM__');
+            if (customTypeBox) {
+                customTypeBox.classList.toggle('d-none', !isCustom);
+            }
+            if (customTypeInput) {
+                customTypeInput.required = isCustom;
+            }
+
+            const activeType = getActiveItemType();
+            const isPotion = (activeType === 'potion' || activeType === 'зелье');
+
+            if (potionBox) {
+                potionBox.classList.toggle('d-none', !isPotion);
+            }
+
+            if (isPotion) {
+                valueLabel.textContent = 'Восстанавливает HP (value)';
+                if (potionHpInput) {
+                    const currentHp = Number(valueInput.value || potionHpInput.value || 25);
+                    const safeHp = currentHp > 0 ? currentHp : 25;
+                    potionHpInput.value = String(safeHp);
+                    valueInput.value = String(safeHp);
+                    syncPresetToHp();
+                }
+            } else {
+                valueLabel.textContent = 'Значение (value)';
+            }
+        }
+
+        typeSelect.addEventListener('change', syncItemFields);
+        if (customTypeInput) {
+            customTypeInput.addEventListener('input', syncItemFields);
+        }
+        if (potionPreset && potionHpInput) {
+            potionPreset.addEventListener('change', function () {
+                if (potionPreset.value !== 'custom') {
+                    potionHpInput.value = potionPreset.value;
+                    valueInput.value = potionPreset.value;
+                } else {
+                    potionHpInput.focus();
+                }
+            });
+            potionHpInput.addEventListener('input', function () {
+                valueInput.value = potionHpInput.value;
+                syncPresetToHp();
+            });
+            valueInput.addEventListener('input', function () {
+                if (potionHpInput) {
+                    potionHpInput.value = valueInput.value;
+                    syncPresetToHp();
+                }
+            });
+        }
+
+        syncItemFields();
+    }
+});
+</script>
 
 <?php
 require_once __DIR__ . '/includes/footer.php';

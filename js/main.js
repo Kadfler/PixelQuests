@@ -418,3 +418,100 @@ document.addEventListener('DOMContentLoaded', function () {
         renderLocationMapPreview();
     }
 });
+
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Переключение табов в блоке с фамильяром
+    const tabButtons = Array.from(document.querySelectorAll('.showcase-tabs .tab-pill[data-tab]'));
+    const loreLead = document.getElementById('loreLead');
+    const loreText = document.getElementById('loreText');
+
+    if (tabButtons.length && loreLead && loreText) {
+        const loreTabs = {
+            story: {
+                lead: 'Хроники PixelQuest — особые миры, они спят в строках, пока ты не сделаешь шаг.',
+                text: 'Каждый сценарий строится из локаций, условий, предметов и реплик NPC. Игрок исследует мир и сохраняет прогресс, а Гейм-мастер собирает новые истории в визуальном редакторе без единой строчки кода.'
+            },
+            inventory: {
+                lead: 'Каждый выбор отзывается на характеристиках и рюкзаке искателя.',
+                text: 'Следи за здоровьем, золотом и опытом, находи редкие предметы и используй зелья в нужный момент — статы и инвентарь напрямую влияют на ход приключения.'
+            },
+            editor: {
+                lead: 'Собирай ветвящиеся истории, карты и диалоги в одном месте.',
+                text: 'Создавай сцены, расставляй метки на локациях, настраивай ответы игроков с переходами по узлам и меняй порядок реплик перетаскиванием.'
+            }
+        };
+
+        tabButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const key = btn.getAttribute('data-tab') || '';
+                const content = loreTabs[key];
+                if (!content) return;
+
+                tabButtons.forEach((b) => b.classList.remove('active'));
+                btn.classList.add('active');
+
+                loreLead.innerHTML = `<strong>${content.lead}</strong>`;
+                loreText.textContent = content.text;
+            });
+        });
+    }
+
+    // 2. Раскрытие дополнительных пачек сценариев («Ещё» / «Свернуть список»)
+    const loadMoreBtn = document.getElementById('loadMoreStoriesBtn');
+    const loadMoreLabel = document.getElementById('loadMoreStoriesLabel');
+    const dropdown = document.getElementById('moreScenariosDropdown');
+    const counterEl = document.getElementById('moreStoriesCounter');
+    const collapseBtn = document.getElementById('collapseMoreStoriesBtn');
+    const batches = Array.from(document.querySelectorAll('#moreStoriesBatches .story-batch'));
+
+    if (loadMoreBtn && dropdown && batches.length) {
+        const totalExtra = Number(loadMoreBtn.getAttribute('data-remaining') || 0);
+        let revealedBatches = 0;
+
+        const updateMoreUi = () => {
+            let shownCount = 0;
+            batches.forEach((batch, idx) => {
+                const isVisible = idx < revealedBatches;
+                batch.hidden = !isVisible;
+                if (isVisible) {
+                    shownCount += Number(batch.getAttribute('data-batch-size') || 0);
+                }
+            });
+
+            dropdown.hidden = revealedBatches === 0;
+
+            if (counterEl) {
+                counterEl.textContent = `Показано ${shownCount} из ${totalExtra}`;
+            }
+
+            const remaining = Math.max(0, totalExtra - shownCount);
+            if (remaining === 0) {
+                loadMoreBtn.hidden = true;
+            } else {
+                loadMoreBtn.hidden = false;
+                const nextBatchSize = Number(batches[revealedBatches]?.getAttribute('data-batch-size') || remaining);
+                if (loadMoreLabel) {
+                    loadMoreLabel.textContent = `Ещё (${nextBatchSize} из ${remaining})`;
+                }
+            }
+        };
+
+        loadMoreBtn.addEventListener('click', () => {
+            if (revealedBatches < batches.length) {
+                revealedBatches += 1;
+                updateMoreUi();
+            }
+        });
+
+        if (collapseBtn) {
+            collapseBtn.addEventListener('click', () => {
+                revealedBatches = 0;
+                updateMoreUi();
+                const scenariosSection = document.getElementById('scenarios');
+                if (scenariosSection) {
+                    scenariosSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        }
+    }
+});

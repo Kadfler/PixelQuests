@@ -346,68 +346,7 @@ $extraChunks = !empty($extraScenarios) ? array_chunk($extraScenarios, $expandSte
                 <?php endif; ?>
             </section>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const btn = document.getElementById('loadMoreStoriesBtn');
-    const labelEl = document.getElementById('loadMoreStoriesLabel');
-    const dropdown = document.getElementById('moreScenariosDropdown');
-    const collapseBtn = document.getElementById('collapseMoreStoriesBtn');
-    const counterEl = document.getElementById('moreStoriesCounter');
-
-    if (!btn || !dropdown) return;
-
-    const batches = Array.from(dropdown.querySelectorAll('.story-batch'));
-    const totalExtra = batches.reduce((acc, el) => acc + Number(el.getAttribute('data-batch-size') || 0), 0);
-    let revealedBatches = 0;
-
-    function getRevealedCount() {
-        return batches
-            .slice(0, revealedBatches)
-            .reduce((acc, el) => acc + Number(el.getAttribute('data-batch-size') || 0), 0);
-    }
-
-    function syncUi() {
-        const shown = getRevealedCount();
-        const remaining = Math.max(0, totalExtra - shown);
-
-        if (counterEl) {
-            counterEl.textContent = 'Показано ' + shown + ' из ' + totalExtra;
-        }
-
-        if (remaining > 0) {
-            const nextBatchSize = Number(batches[revealedBatches]?.getAttribute('data-batch-size') || Math.min(8, remaining));
-            btn.hidden = false;
-            if (labelEl) {
-                labelEl.textContent = shown === 0
-                    ? ('Ещё (' + nextBatchSize + ' из ' + totalExtra + ')')
-                    : ('Показать ещё ' + nextBatchSize + ' (осталось ' + remaining + ')');
-            }
-        } else {
-            btn.hidden = true;
-        }
-    }
-
-    btn.addEventListener('click', function () {
-        if (revealedBatches >= batches.length) return;
-        dropdown.hidden = false;
-        const batch = batches[revealedBatches];
-        batch.hidden = false;
-        revealedBatches += 1;
-        syncUi();
-    });
-
-    if (collapseBtn) {
-        collapseBtn.addEventListener('click', function () {
-            dropdown.hidden = true;
-            revealedBatches = 0;
-            batches.forEach((b) => { b.hidden = true; });
-            syncUi();
-        });
-    }
-
-    syncUi();
-});
-</script>
+<script type="module" src="js/main.js"></script>
 
 <?php
 require_once __DIR__ . '/includes/footer.php';
