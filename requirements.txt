@@ -1,0 +1,9 @@
+=== PROJECT REQUIREMENTS ===
+
+Environment:
+- PHP v8.2.12
+
+Frontend Libraries:
+- Bootstrap v5.3.3
+- FontAwesome
+

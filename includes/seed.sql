@@ -1,5 +1,6 @@
 -- =========================================================
--- PixelQuest — Структурированный скрипт схемы и начальных данных (SEED)
+-- PixelQuest — Полная схема БД и начальные данные (SEED)
+-- Сверено с кодом проекта: panel.php, play.php, profile.php
 -- =========================================================
 
 DROP DATABASE IF EXISTS `pixelquest_db`;
@@ -12,7 +13,7 @@ SET NAMES utf8mb4;
 SET time_zone = '+00:00';
 
 -- ---------------------------------------------------------
--- 1. ПОЛЬЗОВАТЕЛИ И РОЛИ
+-- 1. ПОЛЬЗОВАТЕЛИ
 -- ---------------------------------------------------------
 CREATE TABLE `users` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -29,7 +30,7 @@ CREATE TABLE `users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------
--- 2. СЦЕНАРИИ, ЛОКАЦИИ, ПЕРЕХОДЫ И NPC
+-- 2. СЦЕНАРИИ, ЛОКАЦИИ, ПЕРЕХОДЫ, NPC
 -- ---------------------------------------------------------
 CREATE TABLE `scenarios` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -88,6 +89,7 @@ CREATE TABLE `scenario_npcs` (
 
 -- ---------------------------------------------------------
 -- 3. ДИАЛОГИ И ВАРИАНТЫ ВЫБОРА
+--    (dialogue_choices: со всеми колонками, которые пишет панель ГМа)
 -- ---------------------------------------------------------
 CREATE TABLE `dialogues` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -115,21 +117,25 @@ CREATE TABLE `dialogues` (
 
 CREATE TABLE `dialogue_choices` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `scenario_id` INT UNSIGNED NOT NULL,
     `dialogue_id` INT UNSIGNED NOT NULL,
+    `node_key` VARCHAR(64) NOT NULL,
     `label` VARCHAR(255) NOT NULL,
     `next_node_key` VARCHAR(64) NOT NULL DEFAULT 'start',
     `hp_delta` INT NOT NULL DEFAULT 0,
     `gold_delta` INT NOT NULL DEFAULT 0,
     `exp_delta` INT NOT NULL DEFAULT 0,
+    `sort_order` INT NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`),
     KEY `idx_choices_dialogue` (`dialogue_id`),
+    KEY `idx_choices_scenario` (`scenario_id`),
     CONSTRAINT `fk_choices_dialogue`
         FOREIGN KEY (`dialogue_id`) REFERENCES `dialogues` (`id`)
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------
--- 4. ПРЕДМЕТЫ, КВЕСТЫ, СОХРАНЕНИЯ И ИНВЕНТАРЬ
+-- 4. ПРЕДМЕТЫ, КВЕСТЫ, СОХРАНЕНИЯ, ИНВЕНТАРЬ
 -- ---------------------------------------------------------
 CREATE TABLE `items` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -214,7 +220,25 @@ CREATE TABLE `player_quests` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------
--- 5. БАЛАНС, АССЕТЫ И ОБРАТНАЯ СВЯЗЬ
+-- 5. ПИНЫ НА КАРТЕ
+--    (колонки ровно те, что запрашивает код: x_percent, y_percent, label, note)
+-- ---------------------------------------------------------
+CREATE TABLE `location_pins` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `location_id` INT UNSIGNED NOT NULL,
+    `x_percent` DECIMAL(5,2) NOT NULL DEFAULT 50.00,
+    `y_percent` DECIMAL(5,2) NOT NULL DEFAULT 50.00,
+    `label` VARCHAR(100) NOT NULL,
+    `note` VARCHAR(255) NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `idx_pins_location` (`location_id`),
+    CONSTRAINT `fk_pins_location`
+        FOREIGN KEY (`location_id`) REFERENCES `locations` (`id`)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------
+-- 6. БАЛАНС, АССЕТЫ, ОБРАТНАЯ СВЯЗЬ
 -- ---------------------------------------------------------
 CREATE TABLE `balance_settings` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -253,23 +277,23 @@ CREATE TABLE `feedback_messages` (
 -- =========================================================
 INSERT INTO `users` (`id`, `login`, `email`, `avatar_url`, `password_hash`, `role`, `is_banned`)
 VALUES
-    (1, 'bat222',    'jaxnjksa2n@gmail.com', NULL, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'player', 0),
-    (2, 'gm_lyra',   'gm.lyra@pixelquest.local', NULL, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'gm', 0),
+    (1, 'bat222',    'jaxnjksa2n@gmail.com',       NULL, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'player', 0),
+    (2, 'gm_lyra',   'gm.lyra@pixelquest.local',   NULL, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'gm', 0),
     (3, 'gm_vortex', 'gm.vortex@pixelquest.local', NULL, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'gm', 0),
-    (4, 'gm_mira',   'gm.mira@pixelquest.local', NULL, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'gm', 0),
+    (4, 'gm_mira',   'gm.mira@pixelquest.local',   NULL, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'gm', 0),
     (5, 'gm_sorrow', 'gm.sorrow@pixelquest.local', NULL, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'gm', 0),
-    (6, 'gm_kron',   'gm.kron@pixelquest.local', NULL, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'gm', 0);
+    (6, 'gm_kron',   'gm.kron@pixelquest.local',   NULL, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'gm', 0);
 
 
 -- =========================================================
--- SEED: 2. 4 НАЧАЛЬНЫХ СЦЕНАРИЯ (по 1 локации и 1 NPC на сценарий)
+-- SEED: 2. СЦЕНАРИИ, ЛОКАЦИИ, NPC И ПИНЫ НА КАРТЕ
 -- =========================================================
 INSERT INTO `scenarios` (`id`, `title`, `genre`, `difficulty`, `description`)
 VALUES
-    (1, 'Перед Ритуалом',        'Драма / Интрига',    'Низкая',  'Ночной разговор у алтаря, где каждое слово меняет судьбу джинна и его стража.'),
-    (2, 'Шёпот Забытой Башни',   'Мистика / Арканум',  'Средняя', 'Ночной подъём на башню мага, где каждая тень хранит секрет.'),
-    (3, 'Пепел Старого Гримуара','Тёмное фэнтези',     'Высокая', 'Обсерватория за заброшенным садом, где страницы книги шепчут правду.'),
-    (4, 'Фонари Сумеречного Порта','Приключение',        'Средняя', 'Туманный причал перед отплытием ночного парома к дальним островам.');
+    (1, 'Перед Ритуалом',           'Драма / Интрига',   'Низкая',  'Ночной разговор у алтаря, где каждое слово меняет судьбу джинна и его стража.'),
+    (2, 'Шёпот Забытой Башни',      'Мистика / Арканум', 'Средняя', 'Ночной подъём на башню мага, где каждая тень хранит секрет.'),
+    (3, 'Пепел Старого Гримуара',   'Тёмное фэнтези',    'Высокая', 'Обсерватория за заброшенным садом, где страницы книги шепчут правду.'),
+    (4, 'Фонари Сумеречного Порта', 'Приключение',       'Средняя', 'Туманный причал перед отплытием ночного парома к дальним островам.');
 
 INSERT INTO `locations` (`id`, `scenario_id`, `title`, `description`, `map_image`)
 VALUES
@@ -280,82 +304,90 @@ VALUES
 
 INSERT INTO `scenario_npcs` (`id`, `scenario_id`, `name`, `avatar_url`)
 VALUES
-    (1, 1, 'МИРАЖ',          'uploads/npcs/mirage.png'),
-    (2, 2, 'СТРАЖ БАШНИ',    'uploads/npcs/guard.png'),
-    (3, 3, 'АРХИВАРИУС КЕЙЛ','uploads/npcs/keil.png'),
+    (1, 1, 'МИРАЖ',           'uploads/npcs/mirage.png'),
+    (2, 2, 'СТРАЖ БАШНИ',     'uploads/npcs/guard.png'),
+    (3, 3, 'АРХИВАРИУС КЕЙЛ', 'uploads/npcs/keil.png'),
     (4, 4, 'ЛОЦМАН МАРТА',    'uploads/npcs/marta.png');
+
+INSERT INTO `location_pins` (`location_id`, `x_percent`, `y_percent`, `label`, `note`)
+VALUES
+    (1, 30.00, 40.00, 'Алтарь Сумерек',          'Место ночного ритуала: янтарный сосуд на каменных плитах.'),
+    (2, 50.00, 30.00, 'Порог Забытой Башни',     'Страж у ворот требует пароль или отгадку загадки.'),
+    (3, 45.00, 55.00, 'Зал Старого Гримуара',    'Пюпитр с бронзовой стойкой: здесь пропали три страницы.'),
+    (4, 60.00, 45.00, 'Причал Туманных Фонарей', 'Ночной паром отходит, когда рассеется туман.');
 
 
 -- =========================================================
--- SEED: 3. РЕПЛИКИ (по 3 на сценарий) И ВАРИАНТЫ ВЫБОРА
+-- SEED: 3. РЕПЛИКИ И ВАРИАНТЫ ВЫБОРА
+-- (в dialogue_choices добавлены scenario_id, node_key и sort_order)
 -- =========================================================
 -- Сценарий 1 (NPC: МИРАЖ, локация 1)
 INSERT INTO `dialogues` (`id`, `scenario_id`, `location_id`, `node_key`, `subtitle_top`, `speaker`, `speaker_avatar`, `side`, `text`, `subtext`, `is_start`, `sort_order`)
 VALUES
-    (1, 1, 1, 'start',   'ПЕРЕД РИТУАЛОМ',  'МИРАЖ', 'uploads/npcs/mirage.png', 'left', 'Она джинн, заточённый в янтарном сосуде. Не бойся — я давно ждал собеседника.', 'Пламя свечей лениво качнулось.', 1, 10),
-    (2, 1, 1, 'bargain', 'СДЕЛКА В ТЕНЯХ',  'МИРАЖ', 'uploads/npcs/mirage.png', 'left', 'Мне нужна лишь горсть монет и твоё любопытство. Взамен я подскажу верный ход.', 'Янтарь вспыхнул тёплым светом.', 0, 20),
-    (3, 1, 1, 'spark',   'ИСКРА РИТУАЛА',   'МИРАЖ', 'uploads/npcs/mirage.png', 'left', 'Осторожнее! Мана кусается, но щедро одаривает смелых (-10 HP, +25 золота, +25 EXP).', 'Золотая пыль осела на камнях.', 0, 30);
+    (1, 1, 1, 'start',   'ПЕРЕД РИТУАЛОМ', 'МИРАЖ', 'uploads/npcs/mirage.png', 'left', 'Она джинн, заточённый в янтарном сосуде. Не бойся — я давно ждал собеседника.', 'Пламя свечей лениво качнулось.', 1, 10),
+    (2, 1, 1, 'bargain', 'СДЕЛКА В ТЕНЯХ', 'МИРАЖ', 'uploads/npcs/mirage.png', 'left', 'Мне нужна лишь горсть монет и твоё любопытство. Взамен я подскажу верный ход.', 'Янтарь вспыхнул тёплым светом.', 0, 20),
+    (3, 1, 1, 'spark',   'ИСКРА РИТУАЛА',  'МИРАЖ', 'uploads/npcs/mirage.png', 'left', 'Осторожнее! Мана кусается, но щедро одаривает смелых (-10 HP, +25 золота, +25 EXP).', 'Золотая пыль осела на камнях.', 0, 30);
 
-INSERT INTO `dialogue_choices` (`dialogue_id`, `label`, `next_node_key`, `hp_delta`, `gold_delta`, `exp_delta`)
+INSERT INTO `dialogue_choices` (`scenario_id`, `dialogue_id`, `node_key`, `label`, `next_node_key`, `hp_delta`, `gold_delta`, `exp_delta`, `sort_order`)
 VALUES
-    (1, 'Спросить о цене помощи',           'bargain', 0, -10, 15),
-    (1, 'Коснуться золотой печати сосуда',  'spark', -10, 25, 25),
-    (2, 'Принять условия сделки',           'spark', 0, -10, 20),
-    (2, 'Вернуться к началу разговора',     'start', 0, 0, 0),
-    (3, 'Перевести дух и начать сначала',   'start', 0, 0, 0),
-    (3, 'Обсудить сделку ещё раз',          'bargain', 0, 0, 10);
+    (1, 1, 'start',   'Спросить о цене помощи',           'bargain', 0, -10, 15, 10),
+    (1, 1, 'start',   'Коснуться золотой печати сосуда',  'spark',  -10,  25, 25, 20),
+    (1, 2, 'bargain', 'Принять условия сделки',           'spark',    0, -10, 20, 10),
+    (1, 2, 'bargain', 'Вернуться к началу разговора',     'start',    0,   0,  0, 20),
+    (1, 3, 'spark',   'Перевести дух и начать сначала',   'start',    0,   0,  0, 10),
+    (1, 3, 'spark',   'Обсудить сделку ещё раз',          'bargain',  0,   0, 10, 20);
 
 -- Сценарий 2 (NPC: СТРАЖ БАШНИ, локация 2)
 INSERT INTO `dialogues` (`id`, `scenario_id`, `location_id`, `node_key`, `subtitle_top`, `speaker`, `speaker_avatar`, `side`, `text`, `subtext`, `is_start`, `sort_order`)
 VALUES
-    (4, 2, 2, 'start', 'У ПОРОГА БАШНИ',   'СТРАЖ БАШНИ', 'uploads/npcs/guard.png', 'left', 'Стой, путник. Верхние ступени открыты только тем, кто знает пароль.', 'Алебарда тихо звякнула о камень.', 1, 10),
-    (5, 2, 2, 'riddle','ЗАГАДКА СТРАЖА',   'СТРАЖ БАШНИ', 'uploads/npcs/guard.png', 'left', 'Что растёт без корней и молчит громче бури? Ответишь верно — пройдёшь.', 'Фонарь мигнул ровным жёлтым светом.', 0, 20),
-    (6, 2, 2, 'pass',  'ПУТЬ НАВЕРХ',      'СТРАЖ БАШНИ', 'uploads/npcs/guard.png', 'left', 'Верно, это тень. Поднимайся осторожно — наверху неспокойно (+15 EXP).', 'Тяжёлые створки сдвинулись.', 0, 30);
+    (4, 2, 2, 'start',  'У ПОРОГА БАШНИ', 'СТРАЖ БАШНИ', 'uploads/npcs/guard.png', 'left', 'Стой, путник. Верхние ступени открыты только тем, кто знает пароль.', 'Алебарда тихо звякнула о камень.', 1, 10),
+    (5, 2, 2, 'riddle', 'ЗАГАДКА СТРАЖА', 'СТРАЖ БАШНИ', 'uploads/npcs/guard.png', 'left', 'Что растёт без корней и молчит громче бури? Ответишь верно — пройдёшь.', 'Фонарь мигнул ровным жёлтым светом.', 0, 20),
+    (6, 2, 2, 'pass',   'ПУТЬ НАВЕРХ',    'СТРАЖ БАШНИ', 'uploads/npcs/guard.png', 'left', 'Верно, это тень. Поднимайся осторожно — наверху неспокойно (+15 EXP).', 'Тяжёлые створки сдвинулись.', 0, 30);
 
-INSERT INTO `dialogue_choices` (`dialogue_id`, `label`, `next_node_key`, `hp_delta`, `gold_delta`, `exp_delta`)
+INSERT INTO `dialogue_choices` (`scenario_id`, `dialogue_id`, `node_key`, `label`, `next_node_key`, `hp_delta`, `gold_delta`, `exp_delta`, `sort_order`)
 VALUES
-    (4, 'Попросить загадку вместо пароля', 'riddle', 0, 0, 10),
-    (4, 'Предложить стражу монет на масло', 'pass', 0, -10, 15),
-    (5, 'Ответить: «Тень»',                'pass', 0, 0, 20),
-    (5, 'Ошибиться и поспешить к двери',   'start', -10, 0, 5),
-    (6, 'Осмотреться у ворот ещё раз',     'start', 0, 5, 10),
-    (6, 'Вспомнить загадку стража',        'riddle', 0, 0, 5);
+    (2, 4, 'start',  'Попросить загадку вместо пароля',  'riddle',  0,   0, 10, 10),
+    (2, 4, 'start',  'Предложить стражу монет на масло', 'pass',    0, -10, 15, 20),
+    (2, 5, 'riddle', 'Ответить: «Тень»',                 'pass',    0,   0, 20, 10),
+    (2, 5, 'riddle', 'Ошибиться и поспешить к двери',    'start', -10,   0,  5, 20),
+    (2, 6, 'pass',   'Осмотреться у ворот ещё раз',      'start',   0,   5, 10, 10),
+    (2, 6, 'pass',   'Вспомнить загадку стража',         'riddle',  0,   0,  5, 20);
 
 -- Сценарий 3 (NPC: АРХИВАРИУС КЕЙЛ, локация 3)
 INSERT INTO `dialogues` (`id`, `scenario_id`, `location_id`, `node_key`, `subtitle_top`, `speaker`, `speaker_avatar`, `side`, `text`, `subtext`, `is_start`, `sort_order`)
 VALUES
-    (7, 3, 3, 'start', 'ЗАЛ ГРИМУАРА',     'АРХИВАРИУС КЕЙЛ', 'uploads/npcs/keil.png', 'left', 'Бумага не любит сырости и торопливых рук. Зачем ты открыл этот зал?', 'Перо замерло над чернильницей.', 1, 10),
-    (8, 3, 3, 'pages', 'ВЫРВАННЫЕ ЛИСТЫ',  'АРХИВАРИУС КЕЙЛ', 'uploads/npcs/keil.png', 'left', 'Три страницы пропали прошлой ночью. Кто-то искал ключ к старому шифру.', 'В зале пахнет старой кожей и воском.', 0, 20),
-    (9, 3, 3, 'cipher','ШИФР НАБЛЮДАТЕЛЯ', 'АРХИВАРИУС КЕЙЛ', 'uploads/npcs/keil.png', 'left', 'Если соберёшь знаки воедино, гримуар откроет правду (+20 EXP, +15 золота).', 'На пюпитре проступил серебристый след.', 0, 30);
+    (7, 3, 3, 'start',  'ЗАЛ ГРИМУАРА',     'АРХИВАРИУС КЕЙЛ', 'uploads/npcs/keil.png', 'left', 'Бумага не любит сырости и торопливых рук. Зачем ты открыл этот зал?', 'Перо замерло над чернильницей.', 1, 10),
+    (8, 3, 3, 'pages',  'ВЫРВАННЫЕ ЛИСТЫ',  'АРХИВАРИУС КЕЙЛ', 'uploads/npcs/keil.png', 'left', 'Три страницы пропали прошлой ночью. Кто-то искал ключ к старому шифру.', 'В зале пахнет старой кожей и воском.', 0, 20),
+    (9, 3, 3, 'cipher', 'ШИФР НАБЛЮДАТЕЛЯ', 'АРХИВАРИУС КЕЙЛ', 'uploads/npcs/keil.png', 'left', 'Если соберёшь знаки воедино, гримуар откроет правду (+20 EXP, +15 золота).', 'На пюпитре проступил серебристый след.', 0, 30);
 
-INSERT INTO `dialogue_choices` (`dialogue_id`, `label`, `next_node_key`, `hp_delta`, `gold_delta`, `exp_delta`)
+INSERT INTO `dialogue_choices` (`scenario_id`, `dialogue_id`, `node_key`, `label`, `next_node_key`, `hp_delta`, `gold_delta`, `exp_delta`, `sort_order`)
 VALUES
-    (7, 'Спросить о пропавших страницах', 'pages', 0, 0, 15),
-    (7, 'Осмотреть пюпитр без спроса',     'cipher', -5, 15, 20),
-    (8, 'Помочь проверить полки',         'cipher', 0, 10, 20),
-    (8, 'Вернуться ко входу в зал',        'start', 0, 0, 0),
-    (9, 'Записать шифр в дневник',        'start', 0, 15, 25),
-    (9, 'Сверить знаки с архивариусом',    'pages', 0, 5, 15);
+    (3, 7, 'start',  'Спросить о пропавших страницах', 'pages',   0,   0, 15, 10),
+    (3, 7, 'start',  'Осмотреть пюпитр без спроса',    'cipher', -5,  15, 20, 20),
+    (3, 8, 'pages',  'Помочь проверить полки',         'cipher',  0,  10, 20, 10),
+    (3, 8, 'pages',  'Вернуться ко входу в зал',       'start',   0,   0,  0, 20),
+    (3, 9, 'cipher', 'Записать шифр в дневник',        'start',   0,  15, 25, 10),
+    (3, 9, 'cipher', 'Сверить знаки с архивариусом',   'pages',   0,   5, 15, 20);
 
 -- Сценарий 4 (NPC: ЛОЦМАН МАРТА, локация 4)
 INSERT INTO `dialogues` (`id`, `scenario_id`, `location_id`, `node_key`, `subtitle_top`, `speaker`, `speaker_avatar`, `side`, `text`, `subtext`, `is_start`, `sort_order`)
 VALUES
-    (10, 4, 4, 'start', 'ТУМАННЫЙ ПРИЧАЛ',  'ЛОЦМАН МАРТА', 'uploads/npcs/marta.png', 'left', 'Паром отойдёт, как только рассеется туман. У тебя есть билет или дело к воде?', 'Волна тихо ударилась о сваю.', 1, 10),
-    (11, 4, 4, 'cargo', 'НОЧНОЙ ГРУЗ',      'ЛОЦМАН МАРТА', 'uploads/npcs/marta.png', 'left', 'На борту ящики с маяка — хрупкие и тяжёлые. Поможешь закрепить — заплачу.', 'Фонарь на мачте качнулся.', 0, 20),
-    (12, 4, 4, 'sails', 'ВЫХОД В МОРЕ',     'ЛОЦМАН МАРТА', 'uploads/npcs/marta.png', 'left', 'Канаты отданы! Держись крепче, впереди нас ждёт открытая вода (+20 золота, +20 EXP).', 'Гудок парома разнёсся над гаванью.', 0, 30);
+    (10, 4, 4, 'start', 'ТУМАННЫЙ ПРИЧАЛ', 'ЛОЦМАН МАРТА', 'uploads/npcs/marta.png', 'left', 'Паром отойдёт, как только рассеется туман. У тебя есть билет или дело к воде?', 'Волна тихо ударилась о сваю.', 1, 10),
+    (11, 4, 4, 'cargo', 'НОЧНОЙ ГРУЗ',     'ЛОЦМАН МАРТА', 'uploads/npcs/marta.png', 'left', 'На борту ящики с маяка — хрупкие и тяжёлые. Поможешь закрепить — заплачу.', 'Фонарь на мачте качнулся.', 0, 20),
+    (12, 4, 4, 'sails', 'ВЫХОД В МОРЕ',    'ЛОЦМАН МАРТА', 'uploads/npcs/marta.png', 'left', 'Канаты отданы! Держись крепче, впереди нас ждёт открытая вода (+20 золота, +20 EXP).', 'Гудок парома разнёсся над гаванью.', 0, 30);
 
-INSERT INTO `dialogue_choices` (`dialogue_id`, `label`, `next_node_key`, `hp_delta`, `gold_delta`, `exp_delta`)
+INSERT INTO `dialogue_choices` (`scenario_id`, `dialogue_id`, `node_key`, `label`, `next_node_key`, `hp_delta`, `gold_delta`, `exp_delta`, `sort_order`)
 VALUES
-    (10, 'Предложить помощь с грузом',    'cargo', 0, 0, 15),
-    (10, 'Сразу подняться на борт',       'sails', 0, -5, 15),
-    (11, 'Закрепить ящики на палубе',     'sails', -5, 20, 20),
-    (11, 'Вернуться к краю причала',      'start', 0, 0, 0),
-    (12, 'Посмотреть на огни маяка',      'start', 0, 10, 15),
-    (12, 'Проверить груз в трюме',        'cargo', 0, 15, 10);
+    (4, 10, 'start', 'Предложить помощь с грузом', 'cargo',  0,   0, 15, 10),
+    (4, 10, 'start', 'Сразу подняться на борт',    'sails',  0,  -5, 15, 20),
+    (4, 11, 'cargo', 'Закрепить ящики на палубе',  'sails', -5,  20, 20, 10),
+    (4, 11, 'cargo', 'Вернуться к краю причала',   'start',  0,   0,  0, 20),
+    (4, 12, 'sails', 'Посмотреть на огни маяка',   'start',  0,  10, 15, 10),
+    (4, 12, 'sails', 'Проверить груз в трюме',     'cargo',  0,  15, 10, 20);
 
 
 -- =========================================================
--- SEED: 4. ПРЕДМЕТЫ, КВЕСТЫ, СОХРАНЕНИЯ И ИНВЕНТАРЬ ПОЛЬЗОВАТЕЛЕЙ
+-- SEED: 4. ПРЕДМЕТЫ, КВЕСТЫ, СОХРАНЕНИЯ, ИНВЕНТАРЬ И БАЛАНС
 -- =========================================================
 INSERT INTO `items` (`id`, `name`, `type`, `description`, `value`)
 VALUES
@@ -367,13 +399,32 @@ VALUES
 INSERT INTO `quests` (`id`, `scenario_id`, `title`, `description`, `reward_exp`, `reward_gold`)
 VALUES
     (1, 1, 'Тайна янтарного сосуда',     'Узнать правду о джинне у Алтаря Сумерек.', 30, 20),
-    (2, 2, 'Подъём в Забытую Башню',    'Ответить на загадку стража и пройти наверх.', 40, 25),
-    (3, 3, 'Листы Старого Гримуара',    'Разобраться с пропажей страниц в архиве.', 45, 30),
-    (4, 4, 'Ночной рейс лоцмана Марты', 'Подготовить паром к выходу в туман.', 35, 25);
+    (2, 2, 'Подъём в Забытую Башню',     'Ответить на загадку стража и пройти наверх.', 40, 25),
+    (3, 3, 'Листы Старого Гримуара',     'Разобраться с пропажей страниц в архиве.', 45, 30),
+    (4, 4, 'Ночной рейс лоцмана Марты',  'Подготовить паром к выходу в туман.', 35, 25);
 
 -- Сохранения для игрока (id=1) и ГМ-мастеров (id=2..6)
 INSERT INTO `game_saves` (`id`, `user_id`, `scenario_id`, `current_location_id`, `current_node_key`, `hp`, `max_hp`, `gold`, `exp`)
 VALUES
     (1, 1, 1, 1, 'start', 100, 100, 50, 0),
     (2, 2, 1, 1, 'start', 100, 100, 60, 10),
-    (3, 3, 2, 2, 'start', 100, 100, 55
+    (3, 3, 2, 2, 'start', 100, 100, 55, 10);
+
+INSERT INTO `player_inventory` (`save_id`, `item_id`, `quantity`)
+VALUES
+    (1, 1, 2),
+    (1, 2, 1),
+    (1, 3, 1),
+    (2, 4, 1),
+    (3, 1, 1);
+
+INSERT INTO `player_quests` (`save_id`, `quest_id`, `status`)
+VALUES
+    (1, 1, 'active'),
+    (2, 1, 'active'),
+    (3, 2, 'active');
+
+INSERT INTO `balance_settings` (`setting_key`, `setting_value`)
+VALUES
+    ('starting_hp', '100'),
+    ('starting_gold', '50');
