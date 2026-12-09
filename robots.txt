@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Allow: /css/
+Allow: /js/
+Allow: /uploads/
+
+Disallow: /includes/
+Disallow: /panel.php
+Disallow: /profile.php
+Disallow: /login.php
+Disallow: /register.php
+Disallow: /logout.php
+Disallow: /play.php
+Disallow: /captcha_image.php
+Disallow: /dump.php
+Disallow: /*?

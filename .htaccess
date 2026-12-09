@@ -1,0 +1,3 @@
+ErrorDocument 403 /pixelquest/errors/403.php
+ErrorDocument 404 /pixelquest/errors/404.php
+ErrorDocument 500 /pixelquest/errors/500.php

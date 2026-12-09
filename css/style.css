@@ -1851,3 +1851,424 @@ body {
     cursor: default;
     user-select: none;
 }
+
+/* =========================================================
+   МОБИЛЬНЫЙ АДАПТИВ ДЛЯ ВСЕХ СТРАНИЦ PIXELQUEST
+   ========================================================= */
+
+/* Планшеты и узкие экраны (до 991.98px) */
+@media (max-width: 991.98px) {
+    .page-frame {
+        padding: 22px 20px 30px;
+    }
+
+    .site-header .navbar-collapse {
+        padding-top: 8px;
+    }
+
+    .header-nav .nav-pill {
+        width: 100%;
+    }
+}
+
+/* Мобильные устройства (до 767.98px) */
+@media (max-width: 767.98px) {
+    .page-frame {
+        padding: 16px 14px 24px;
+        box-shadow:
+            0 0 0 2px rgba(43, 35, 49, 0.9),
+            0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+
+    .brand-title {
+        font-size: 0.95rem;
+        letter-spacing: 0.1em;
+    }
+
+    .star-logo-svg {
+        width: 32px;
+        height: 32px;
+    }
+
+    .hero-subtitle {
+        font-size: 0.7rem;
+        letter-spacing: 0.16em;
+    }
+
+    .hero-title {
+        font-size: 1.65rem;
+        line-height: 1.2;
+    }
+
+    .btn-gold-cta {
+        width: 100%;
+        padding: 11px 20px;
+        font-size: 0.92rem;
+        letter-spacing: 0.08em;
+        gap: 10px;
+    }
+
+    .section-heading h2 {
+        font-size: 1.25rem;
+        letter-spacing: 0.05em;
+    }
+
+    .parchment-box {
+        padding: 16px 16px;
+        border-radius: 10px;
+    }
+
+    .parchment-lead {
+        font-size: 0.96rem;
+    }
+
+    .parchment-text {
+        font-size: 0.88rem;
+    }
+
+    .arch-portrait {
+        width: 132px;
+    }
+
+    .arch-portrait-inner {
+        height: 136px;
+    }
+
+    .arch-card {
+        min-height: auto;
+        border-radius: 96px 96px 8px 8px;
+        padding: 36px 16px 20px;
+    }
+
+    .arch-card-title {
+        font-size: 1rem;
+    }
+
+    .arch-star-svg {
+        width: 52px;
+        height: 52px;
+    }
+
+    .gold-divider {
+        margin: 20px 0;
+        gap: 8px;
+    }
+
+    .site-footer {
+        padding: 20px 16px;
+    }
+
+    .btn-gold-submit {
+        width: 100%;
+        text-align: center;
+    }
+
+    /* Авторизация */
+    .auth-title {
+        font-size: 1.22rem;
+    }
+
+    /* Игровой экран (play.php) */
+    .rpg-scenario-select {
+        max-width: 100%;
+        width: 100%;
+    }
+
+    .rpg-stage-header,
+    .rpg-chat-feed,
+    .rpg-choices-panel {
+        padding-left: 0.85rem;
+        padding-right: 0.85rem;
+    }
+
+    .rpg-stage-kicker {
+        font-size: 0.72rem;
+        letter-spacing: 0.14em;
+        margin-bottom: 0.65rem;
+    }
+
+    .rpg-duel-bar {
+        gap: 0.45rem;
+    }
+
+    .rpg-arch-sm {
+        width: 86px;
+        height: 100px;
+    }
+
+    .rpg-duel-name {
+        font-size: 0.82rem;
+        letter-spacing: 0.04em;
+        word-break: break-word;
+    }
+
+    .rpg-duel-cross {
+        font-size: 1.1rem;
+    }
+
+    .rpg-hud-strip {
+        font-size: 0.8rem;
+        gap: 0.5rem;
+    }
+
+    .rpg-mini-bar {
+        width: 56px;
+    }
+
+    .rpg-chat-feed {
+        max-height: 55vh;
+        gap: 0.75rem;
+    }
+
+    .rpg-msg-badge {
+        width: 30px;
+        height: 30px;
+        flex: 0 0 30px;
+        font-size: 0.75rem;
+    }
+
+    .rpg-bubble {
+        max-width: 88%;
+        padding: 0.65rem 0.85rem;
+    }
+
+    .rpg-bubble-main {
+        font-size: 0.92rem;
+    }
+
+    .rpg-bubble-sub {
+        font-size: 0.78rem;
+    }
+
+    .rpg-choice-btn {
+        padding: 0.65rem 0.8rem;
+        font-size: 0.86rem;
+        line-height: 1.3;
+    }
+
+    .rpg-quests-panel {
+        padding: 0.85rem 1rem;
+    }
+
+    .rpg-quest-toast {
+        top: 0.75rem;
+        left: 0.75rem;
+        right: 0.75rem;
+        max-width: none;
+        padding: 0.7rem 0.85rem;
+    }
+
+    /* Панель ГМ / Админа и модальные окна */
+    .pin-picker-stage,
+    .pin-picker-img {
+        height: 210px;
+        max-height: 210px;
+    }
+
+    .pq-modal-dialog {
+        padding: 16px 14px;
+        border-radius: 10px;
+    }
+
+    .fb-ticket-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+}
+
+/* Очень узкие экраны (до 420px) */
+@media (max-width: 419.98px) {
+    .page-frame {
+        padding: 14px 10px 20px;
+    }
+
+    .hero-title {
+        font-size: 1.45rem;
+    }
+
+    .tab-pill {
+        font-size: 0.74rem;
+        padding: 5px 12px;
+    }
+
+    .rpg-arch-sm {
+        width: 72px;
+        height: 86px;
+    }
+
+    .rpg-monogram {
+        font-size: 1.6rem;
+    }
+
+    .rpg-bubble {
+        max-width: 90%;
+    }
+}
+
+/* =========================================================
+   ПРАВКА МОБИЛЬНОГО ВИДА (ФАМИЛЬЯР + КАРТОЧКИ СЦЕНАРИЕВ)
+   ========================================================= */
+@media (max-width: 767.98px) {
+    /* Делаем секцию с фамильяром и пергаментом в две строки: портрет сверху, текст во всю ширину снизу */
+    .lore-showcase-section .row {
+        flex-direction: column;
+    }
+
+    .lore-showcase-section .col-auto,
+    .lore-showcase-section .col {
+        width: 100% !important;
+        max-width: 100% !important;
+        flex: 0 0 100% !important;
+    }
+
+    .lore-showcase-section .arch-portrait {
+        margin: 0 auto;
+        width: 124px;
+    }
+
+    .lore-showcase-section .arch-portrait-inner {
+        height: 126px;
+    }
+
+    .parchment-box {
+        padding: 16px 16px;
+        border-radius: 12px;
+    }
+
+    .parchment-lead {
+        font-size: 0.98rem;
+        line-height: 1.35;
+    }
+
+    .parchment-text {
+        font-size: 0.9rem;
+        line-height: 1.5;
+    }
+
+    /* Более аккуратная арка у карточек сценариев на мобильном */
+    .arch-card {
+        min-height: auto;
+        border-radius: 64px 64px 10px 10px;
+        padding: 28px 18px 20px;
+    }
+
+    .arch-badge {
+        margin-bottom: 10px;
+    }
+
+    .arch-card-title {
+        font-size: 1.05rem;
+        margin-bottom: 8px;
+        overflow-wrap: anywhere;
+    }
+
+    .arch-card-desc {
+        font-size: 0.88rem;
+        margin-bottom: 10px;
+        overflow-wrap: anywhere;
+    }
+
+    .arch-difficulty {
+        margin-bottom: 12px;
+    }
+
+    .arch-star-svg {
+        width: 48px;
+        height: 48px;
+    }
+}
+
+/* =========================================================
+   2 КАРТОЧКИ СЦЕНАРИЕВ В РЯД НА МОБИЛЬНОМ
+   ========================================================= */
+@media (max-width: 767.98px) {
+    /* Перебиваем row-cols-1 из Bootstrap в сетке сценариев (и в основном блоке, и в раскрывающемся списке) */
+    #scenarios .row {
+        --bs-gutter-x: 0.65rem;
+        --bs-gutter-y: 0.75rem;
+    }
+
+    #scenarios .row > .col {
+        flex: 0 0 50% !important;
+        width: 50% !important;
+        max-width: 50% !important;
+    }
+
+    #scenarios .arch-card {
+        min-height: auto;
+        border-radius: 44px 44px 8px 8px;
+        padding: 22px 10px 14px;
+    }
+
+    #scenarios .arch-badge {
+        font-size: 0.58rem;
+        letter-spacing: 0.04em;
+        padding: 2px 7px;
+        margin-bottom: 7px;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #scenarios .arch-card-title {
+        font-size: 0.84rem;
+        line-height: 1.25;
+        margin-bottom: 6px;
+        overflow-wrap: anywhere;
+    }
+
+    #scenarios .arch-card-desc {
+        font-size: 0.72rem;
+        line-height: 1.35;
+        margin-bottom: 8px;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-line-clamp: 4;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    #scenarios .arch-difficulty {
+        font-size: 0.66rem;
+        margin-bottom: 8px;
+    }
+
+    #scenarios .arch-card-action {
+        gap: 6px;
+        font-size: 0.68rem;
+        letter-spacing: 0.06em;
+    }
+
+    #scenarios .arch-star-svg {
+        width: 34px;
+        height: 34px;
+    }
+}
+
+/* На совсем узких экранах (до 380px) чуть уменьшаем текст и арку */
+@media (max-width: 379.98px) {
+    #scenarios .row {
+        --bs-gutter-x: 0.5rem;
+        --bs-gutter-y: 0.6rem;
+    }
+
+    #scenarios .arch-card {
+        border-radius: 36px 36px 8px 8px;
+        padding: 18px 8px 12px;
+    }
+
+    #scenarios .arch-card-title {
+        font-size: 0.78rem;
+    }
+
+    #scenarios .arch-card-desc {
+        font-size: 0.68rem;
+        -webkit-line-clamp: 3;
+    }
+
+    #scenarios .arch-star-svg {
+        width: 28px;
+        height: 28px;
+    }
+}
