@@ -847,16 +847,19 @@ function pqLoadDbNodesForScenario(PDO $pdo, int $scenarioId, string $scenarioTit
         $cHpCol    = pqPickCol($cCols, ['hp_delta', 'hp_change', 'hp']);
         $cGoldCol  = pqPickCol($cCols, ['gold_delta', 'gold_change', 'gold']);
         $cExpCol   = pqPickCol($cCols, ['exp_delta', 'exp_change', 'exp']);
+        $cSortCol  = pqPickCol($cCols, ['sort_order']);
 
         if (!$cLabelCol) {
             continue;
         }
 
+        $choiceOrder = $cSortCol ? "`{$cSortCol}` ASC, id ASC" : 'id ASC';
+
         if ($cScenCol) {
-            $cStmt = $pdo->prepare("SELECT * FROM `{$chTable}` WHERE `{$cScenCol}` = :sid ORDER BY id ASC");
+            $cStmt = $pdo->prepare("SELECT * FROM `{$chTable}` WHERE `{$cScenCol}` = :sid ORDER BY {$choiceOrder}");
             $cStmt->execute([':sid' => $scenarioId]);
         } else {
-            $cStmt = $pdo->query("SELECT * FROM `{$chTable}` ORDER BY id ASC");
+            $cStmt = $pdo->query("SELECT * FROM `{$chTable}` ORDER BY {$choiceOrder}");
         }
 
         foreach ($cStmt->fetchAll() as $cRow) {
@@ -931,8 +934,7 @@ function pqLoadDbNodesForScenario(PDO $pdo, int $scenarioId, string $scenarioTit
         ];
     }
 
-    // Привязываем варианты выбора из БД или делаем последовательный переход между узлами сценария
-    $totalKeys = count($orderedKeys);
+    // Привязываем варианты выбора из БД без дублирования по dialogue_id и node_key
     foreach ($orderedKeys as $kIdx => $nKey) {
         $nodeChoices = [];
         foreach ($builtNodes[$nKey]['db_ids'] as $dId) {
@@ -940,8 +942,19 @@ function pqLoadDbNodesForScenario(PDO $pdo, int $scenarioId, string $scenarioTit
                 $nodeChoices = array_merge($nodeChoices, $choicesByDialogueId[$dId]);
             }
         }
-        if (!empty($choicesByNodeKey[$nKey])) {
+
+        // Берём по node_key только если по dialogue_id ничего не нашлось
+        if (empty($nodeChoices) && !empty($choicesByNodeKey[$nKey])) {
             $nodeChoices = array_merge($nodeChoices, $choicesByNodeKey[$nKey]);
+        }
+
+        // Страховка от дублей по id выбора
+        if (!empty($nodeChoices)) {
+            $uniqueChoices = [];
+            foreach ($nodeChoices as $ch) {
+                $uniqueChoices[$ch['id']] = $ch;
+            }
+            $nodeChoices = array_values($uniqueChoices);
         }
 
         if (empty($nodeChoices)) {
