@@ -5,6 +5,8 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+require_once __DIR__ . '/captcha.php';
+
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
@@ -14,9 +16,11 @@ $timeSignature = hash_hmac('sha256', (string)$formTimestamp, $secretKey);
 
 $footerStatusMsg = '';
 $footerStatusType = '';
+$captchaFailed = false;
 if (!empty($_SESSION['feedback_flash']) && is_array($_SESSION['feedback_flash'])) {
     $footerStatusMsg = (string)($_SESSION['feedback_flash']['message'] ?? '');
     $footerStatusType = (string)($_SESSION['feedback_flash']['type'] ?? '');
+    $captchaFailed = !empty($_SESSION['feedback_flash']['captcha_failed']);
     unset($_SESSION['feedback_flash']);
 }
 
@@ -24,6 +28,16 @@ $loggedUserId = !empty($_SESSION['user']['id']) ? (int)$_SESSION['user']['id'] :
 $loggedLogin = $loggedUserId > 0 ? (string)($_SESSION['user']['login'] ?? '') : '';
 $loggedEmail = $loggedUserId > 0 ? (string)($_SESSION['user']['email'] ?? '') : '';
 $isLoggedInFeedback = ($loggedUserId > 0 && $loggedLogin !== '');
+
+$feedbackCaptchaScope = 'feedback';
+if ($captchaFailed) {
+    generateLetterCaptcha($feedbackCaptchaScope, 5, false);
+} else {
+    getLetterCaptchaCode($feedbackCaptchaScope, 5, false);
+}
+$feedbackCaptchaImgUrl = 'captcha_image.php?scope=' . urlencode($feedbackCaptchaScope)
+    . ($captchaFailed ? '&refresh=1' : '')
+    . '&_=' . time() . random_int(100, 999);
 ?>
             <!-- РАЗДЕЛИТЕЛЬ ПЕРЕД ПОДВАЛОМ -->
             <div class="gold-divider mt-4 mb-3" role="separator">
@@ -88,6 +102,32 @@ $isLoggedInFeedback = ($loggedUserId > 0 && $loggedLogin !== '');
                             <input type="text" class="form-control rpg-input" name="subject" placeholder="Тема обращения" required maxlength="150">
                             <textarea class="form-control rpg-input" name="message" rows="3" placeholder="Текст сообщения..." required maxlength="2000"></textarea>
 
+                            <div class="mb-3">
+                                <label for="feedbackCaptcha" class="form-label auth-label">Введите буквы с картинки</label>
+                                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                                    <img src="<?= htmlspecialchars($feedbackCaptchaImgUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
+                                         alt="Капча с буквами"
+                                         id="feedbackCaptchaImg"
+                                         width="190"
+                                         height="56"
+                                         style="border-radius: 6px; display: block;">
+                                    <button type="button"
+                                            class="nav-pill py-2 px-3"
+                                            id="feedbackRefreshCaptcha">
+                                        Обновить
+                                    </button>
+                                </div>
+                                <input type="text"
+                                       id="feedbackCaptcha"
+                                       name="captcha"
+                                       value=""
+                                       class="form-control rpg-input"
+                                       placeholder="Введите буквы с картинки"
+                                       autocomplete="off"
+                                       maxlength="10"
+                                       required>
+                            </div>
+
                             <button type="submit" class="btn-gold-submit">Отправить свиток</button>
                             <div id="feedbackStatus"
                                  class="feedback-status <?= $footerStatusType !== '' ? 'is-' . htmlspecialchars($footerStatusType, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '' ?>"
@@ -103,5 +143,26 @@ $isLoggedInFeedback = ($loggedUserId > 0 && $loggedLogin !== '');
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
     <script src="js/main.js"></script>
+    <script>
+    (function () {
+        function refreshFeedbackCaptcha(customUrl, clearInput) {
+            const img = document.getElementById('feedbackCaptchaImg');
+            const input = document.getElementById('feedbackCaptcha');
+            if (img) {
+                img.src = customUrl || ('captcha_image.php?scope=feedback&refresh=1&_=' + Date.now() + Math.floor(Math.random() * 1000));
+            }
+            if (input && clearInput) {
+                input.value = '';
+            }
+        }
+
+        window.pqRefreshFeedbackCaptcha = refreshFeedbackCaptcha;
+
+        document.getElementById('feedbackRefreshCaptcha')?.addEventListener('click', function (e) {
+            e.preventDefault();
+            refreshFeedbackCaptcha('', true);
+        });
+    })();
+    </script>
 </body>
 </html>

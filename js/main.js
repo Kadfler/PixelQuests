@@ -26,19 +26,45 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 });
 
-                const text = await response.text();
-                const data = JSON.parse(text);
+                const rawText = await response.text();
+                const cleanedText = rawText.replace(/^\uFEFF/, '').trim();
+
+                let data = null;
+                try {
+                    data = JSON.parse(cleanedText);
+                } catch (parseErr) {
+                    console.error('Non-JSON feedback response:', rawText);
+                    const plainSnippet = cleanedText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+                    feedbackStatus.textContent = plainSnippet
+                        ? ('Ошибка ответа сервера: ' + plainSnippet)
+                        : 'Ошибка чтения ответа сервера.';
+                    feedbackStatus.classList.add('is-error');
+                    if (typeof window.pqRefreshFeedbackCaptcha === 'function') {
+                        window.pqRefreshFeedbackCaptcha('', true);
+                    }
+                    return;
+                }
 
                 feedbackStatus.textContent = data.message || (data.ok ? 'Свиток отправлен!' : 'Ошибка отправки.');
                 feedbackStatus.classList.add(data.ok ? 'is-success' : 'is-error');
 
                 if (data.ok) {
                     feedbackForm.reset();
+                    if (typeof window.pqRefreshFeedbackCaptcha === 'function') {
+                        window.pqRefreshFeedbackCaptcha(data.captcha_refresh_url || '', true);
+                    }
+                } else if (data.captcha_failed || !data.ok) {
+                    if (typeof window.pqRefreshFeedbackCaptcha === 'function') {
+                        window.pqRefreshFeedbackCaptcha(data.captcha_refresh_url || '', true);
+                    }
                 }
             } catch (err) {
                 console.error('Feedback submit error:', err);
                 feedbackStatus.textContent = 'Ошибка чтения ответа сервера.';
                 feedbackStatus.classList.add('is-error');
+                if (typeof window.pqRefreshFeedbackCaptcha === 'function') {
+                    window.pqRefreshFeedbackCaptcha('', true);
+                }
             } finally {
                 if (submitBtn) submitBtn.disabled = false;
             }

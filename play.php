@@ -102,7 +102,7 @@ function pqResolveImagePath(?string $path): string
     if (preg_match('#^https?://#i', $safe)) {
         return $safe;
     }
-    $clean = ltrim($safe, '/');
+    $clean = ltrim(str_replace('\\', '/', $safe), '/');
     return is_file(__DIR__ . '/' . $clean) ? $clean : '';
 }
 
@@ -831,7 +831,6 @@ function pqLoadDbNodesForScenario(PDO $pdo, int $scenarioId, string $scenarioTit
         return [];
     }
 
-    // Загружаем варианты выбора, если в БД есть таблица dialogue_choices или choices
     $choicesByDialogueId = [];
     $choicesByNodeKey = [];
     foreach (['dialogue_choices', 'choices'] as $chTable) {
@@ -894,7 +893,6 @@ function pqLoadDbNodesForScenario(PDO $pdo, int $scenarioId, string $scenarioTit
         if ($rawKey === '') {
             $rawKey = ($idx === 0 || !empty($r['is_start'])) ? 'start' : ('step_' . (int)$r['id']);
         }
-        // Если в таблице несколько строк с одинаковым node_key, объединяем их сообщения в один узел по порядку
         $side = ((string)($r['side'] ?? 'left') === 'right') ? 'right' : 'left';
         $speaker = trim((string)($r['speaker'] ?? ($side === 'right' ? $playerLogin : 'ПОВЕСТВОВАТЕЛЬ')));
         $avatarRaw = trim((string)($r['speaker_avatar'] ?? ''));
@@ -934,7 +932,6 @@ function pqLoadDbNodesForScenario(PDO $pdo, int $scenarioId, string $scenarioTit
         ];
     }
 
-    // Привязываем варианты выбора из БД без дублирования по dialogue_id и node_key
     foreach ($orderedKeys as $kIdx => $nKey) {
         $nodeChoices = [];
         foreach ($builtNodes[$nKey]['db_ids'] as $dId) {
@@ -943,12 +940,10 @@ function pqLoadDbNodesForScenario(PDO $pdo, int $scenarioId, string $scenarioTit
             }
         }
 
-        // Берём по node_key только если по dialogue_id ничего не нашлось
         if (empty($nodeChoices) && !empty($choicesByNodeKey[$nKey])) {
             $nodeChoices = array_merge($nodeChoices, $choicesByNodeKey[$nKey]);
         }
 
-        // Страховка от дублей по id выбора
         if (!empty($nodeChoices)) {
             $uniqueChoices = [];
             foreach ($nodeChoices as $ch) {
@@ -985,7 +980,6 @@ function pqLoadDbNodesForScenario(PDO $pdo, int $scenarioId, string $scenarioTit
         $builtNodes[$nKey]['choices'] = $nodeChoices;
     }
 
-    // Гарантируем наличие ключа 'start' для корректного запуска с первой реплики
     if (!isset($builtNodes['start']) && !empty($orderedKeys)) {
         $firstKey = $orderedKeys[0];
         $builtNodes = ['start' => $builtNodes[$firstKey]] + $builtNodes;
@@ -1046,7 +1040,7 @@ $scenarioTitle = (string)$activePreset['title'];
 $nodes = $defaultNodes;
 $inventoryItems = [];
 $dbQuests = [];
-$defaultLocationId = $scenarioId;
+$defaultLocationId = 0;
 $locationMapImage = '';
 $locationPins = [];
 
@@ -1056,7 +1050,7 @@ $dbState = [
     'gold'        => 50,
     'exp'         => 0,
     'location'    => $defaultLocationName,
-    'location_id' => $scenarioId,
+    'location_id' => 0,
     'save_id'     => null,
 ];
 
@@ -1088,7 +1082,6 @@ try {
         }
     }
 
-    // Загружаем реплики именно этого сценария из таблицы dialogues
     $dbNodes = pqLoadDbNodesForScenario($pdo, $scenarioId, $scenarioTitle, $playerLogin, $playerAvatar);
     if (!empty($dbNodes)) {
         $nodes = $dbNodes;
@@ -1102,7 +1095,7 @@ try {
         if ($lTitleCol) {
             $mapSel = $lMapCol ? ", COALESCE(`{$lMapCol}`, '') AS map_image" : ", '' AS map_image";
             if ($lScenCol) {
-                $lFirstStmt = $pdo->prepare("SELECT id, `{$lTitleCol}` AS title{$mapSel} FROM `locations` WHERE scenario_id = :sid ORDER BY id ASC LIMIT 1");
+                $lFirstStmt = $pdo->prepare("SELECT id, `{$lTitleCol}` AS title{$mapSel} FROM `locations` WHERE `{$lScenCol}` = :sid ORDER BY id ASC LIMIT 1");
                 $lFirstStmt->execute([':sid' => $scenarioId]);
             } else {
                 $lFirstStmt = $pdo->query("SELECT id, `{$lTitleCol}` AS title{$mapSel} FROM `locations` ORDER BY id ASC LIMIT 1");
@@ -1128,18 +1121,19 @@ try {
             $dbState['exp']     = isset($gsRow['exp']) ? (int)$gsRow['exp'] : 0;
 
             $locIdCol = pqPickCol($gsCols, ['current_location_id', 'location_id']);
-            if ($locIdCol && !empty($gsRow[$locIdCol])) {
-                $dbState['location_id'] = (int)$gsRow[$locIdCol];
-                if (!empty($lCols)) {
-                    $lTitleCol = pqPickCol($lCols, ['title', 'name']);
-                    $lMapCol = pqPickCol($lCols, ['map_image', 'image_url', 'image']);
-                    if ($lTitleCol) {
-                        $mapSel = $lMapCol ? ", COALESCE(`{$lMapCol}`, '') AS map_image" : ", '' AS map_image";
-                        $lStmt = $pdo->prepare("SELECT `{$lTitleCol}` AS title{$mapSel} FROM `locations` WHERE id = :lid LIMIT 1");
-                        $lStmt->execute([':lid' => (int)$gsRow[$locIdCol]]);
-                        if ($lRow = $lStmt->fetch()) {
+            if ($locIdCol && !empty($gsRow[$locIdCol]) && !empty($lCols)) {
+                $lTitleCol = pqPickCol($lCols, ['title', 'name']);
+                $lMapCol = pqPickCol($lCols, ['map_image', 'image_url', 'image']);
+                if ($lTitleCol) {
+                    $mapSel = $lMapCol ? ", COALESCE(`{$lMapCol}`, '') AS map_image" : ", '' AS map_image";
+                    $lStmt = $pdo->prepare("SELECT id, `{$lTitleCol}` AS title{$mapSel} FROM `locations` WHERE id = :lid LIMIT 1");
+                    $lStmt->execute([':lid' => (int)$gsRow[$locIdCol]]);
+                    if ($lRow = $lStmt->fetch()) {
+                        $savedLocMap = pqResolveImagePath((string)($lRow['map_image'] ?? ''));
+                        if ($savedLocMap !== '' || $defaultLocationId === 0) {
+                            $dbState['location_id'] = (int)$lRow['id'];
                             $dbState['location'] = (string)$lRow['title'];
-                            $locationMapImage = pqResolveImagePath((string)($lRow['map_image'] ?? ''));
+                            $locationMapImage = $savedLocMap;
                         }
                     }
                 }
@@ -1160,10 +1154,10 @@ try {
             ':gold'   => 50,
             ':exp'    => 0,
         ];
-        if ($locCol) {
+        if ($locCol && $defaultLocationId > 0) {
             $colsIns[] = $locCol;
             $valsIns[] = ':loc_id';
-            $prmIns[':loc_id'] = max(1, $defaultLocationId);
+            $prmIns[':loc_id'] = $defaultLocationId;
         }
         if ($nodeCol) {
             $colsIns[] = $nodeCol;
@@ -1290,6 +1284,10 @@ if (!isset($_SESSION[$sessionStatsKey]) || !is_array($_SESSION[$sessionStatsKey]
 } else {
     if (!empty($dbState['save_id'])) {
         $_SESSION[$sessionStatsKey]['save_id'] = $dbState['save_id'];
+    }
+    if (!empty($dbState['location_id'])) {
+        $_SESSION[$sessionStatsKey]['location_id'] = $dbState['location_id'];
+        $_SESSION[$sessionStatsKey]['location'] = $dbState['location'];
     }
 }
 $state = &$_SESSION[$sessionStatsKey];
@@ -1740,22 +1738,66 @@ $activeQuestsList = array_values($questStore['active'] ?? []);
 $leftName = (string)($activeNode['speaker_left'] ?? 'NPC');
 $leftAvatar = pqResolveImagePath((string)($activeNode['speaker_left_avatar'] ?? ''));
 
+// Надёжно определяем локацию и карту для отображения
 $currentLocIdForMap = (int)($state['location_id'] ?? $defaultLocationId);
-if ($dbConnected && isset($pdo) && $currentLocIdForMap > 0) {
+if ($dbConnected && isset($pdo)) {
     try {
         $lColsMap = pqGetColumns($pdo, 'locations');
-        $lMapColNow = pqPickCol($lColsMap, ['map_image', 'image_url', 'image']);
-        if ($lMapColNow) {
-            $mNowStmt = $pdo->prepare("SELECT COALESCE(`{$lMapColNow}`, '') FROM `locations` WHERE id = :lid LIMIT 1");
-            $mNowStmt->execute([':lid' => $currentLocIdForMap]);
-            $mRawNow = (string)$mNowStmt->fetchColumn();
-            if ($mRawNow !== '') {
-                $locationMapImage = pqResolveImagePath($mRawNow);
+        if (!empty($lColsMap)) {
+            $lTitleColMap = pqPickCol($lColsMap, ['title', 'name']) ?? 'id';
+            $lMapColNow = pqPickCol($lColsMap, ['map_image', 'image_url', 'image']);
+            $lScenColMap = pqPickCol($lColsMap, ['scenario_id']);
+
+            if ($lMapColNow) {
+                $chosenLoc = null;
+
+                if ($currentLocIdForMap > 0) {
+                    $mNowStmt = $pdo->prepare(
+                        "SELECT id, `{$lTitleColMap}` AS title, COALESCE(`{$lMapColNow}`, '') AS map_image
+                         FROM `locations`
+                         WHERE id = :lid
+                         LIMIT 1"
+                    );
+                    $mNowStmt->execute([':lid' => $currentLocIdForMap]);
+                    $rowById = $mNowStmt->fetch();
+                    if ($rowById) {
+                        $chosenLoc = $rowById;
+                    }
+                }
+
+                // Если у выбранной по ID локации нет картинки, ищем локацию текущего сценария с заданной картой
+                $chosenResolvedImg = $chosenLoc ? pqResolveImagePath((string)($chosenLoc['map_image'] ?? '')) : '';
+                if ($chosenResolvedImg === '' && $lScenColMap) {
+                    $mScenStmt = $pdo->prepare(
+                        "SELECT id, `{$lTitleColMap}` AS title, COALESCE(`{$lMapColNow}`, '') AS map_image
+                         FROM `locations`
+                         WHERE `{$lScenColMap}` = :sid AND TRIM(COALESCE(`{$lMapColNow}`, '')) <> ''
+                         ORDER BY id ASC
+                         LIMIT 1"
+                    );
+                    $mScenStmt->execute([':sid' => $scenarioId]);
+                    if ($rowByScen = $mScenStmt->fetch()) {
+                        $resolvedByScen = pqResolveImagePath((string)($rowByScen['map_image'] ?? ''));
+                        if ($resolvedByScen !== '') {
+                            $chosenLoc = $rowByScen;
+                            $chosenResolvedImg = $resolvedByScen;
+                        }
+                    }
+                }
+
+                if ($chosenLoc) {
+                    $currentLocIdForMap = (int)$chosenLoc['id'];
+                    $state['location_id'] = $currentLocIdForMap;
+                    if (!empty($chosenLoc['title'])) {
+                        $state['location'] = (string)$chosenLoc['title'];
+                    }
+                    $locationMapImage = $chosenResolvedImg;
+                }
             }
         }
 
         $pinsCols = pqGetColumns($pdo, 'location_pins');
-        if (!empty($pinsCols)) {
+        if (!empty($pinsCols) && $currentLocIdForMap > 0) {
             $pStmt = $pdo->prepare(
                 'SELECT id, x_percent, y_percent, label, note
                  FROM `location_pins`

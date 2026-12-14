@@ -24,7 +24,7 @@ if (!extension_loaded('gd')) {
     exit('PHP GD extension is disabled. Enable extension=gd in php.ini and restart Apache/Nginx/PHP.');
 }
 
-$allowedScopes = ['register', 'login'];
+$allowedScopes = ['register', 'login', 'feedback'];
 $scope = (string)($_GET['scope'] ?? 'default');
 if (!in_array($scope, $allowedScopes, true)) {
     $scope = 'default';
